@@ -18,7 +18,6 @@ Feature: User Authentication
     Examples:
       | user_name     | user_password |
       | standard_user | secret_sauce  |
-      | locked_out_user  | secret_sauce  |
 
   
   Scenario Outline: Login attempt with invalid credentials

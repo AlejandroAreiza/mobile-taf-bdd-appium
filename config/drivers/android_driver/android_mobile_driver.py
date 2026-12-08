@@ -20,11 +20,11 @@ class AndroidMobileDriver(MobileDriver):
         timeout: int = 10,
         poll_frequency: float = 0.5,
     ):
-        self._mobile_driver: WebDriver = None
+        self._mobile_driver: WebDriver | None = None
         self._appium_server_url = appium_server_url
         self._timeout = timeout
         self._poll_frequency = poll_frequency
-        self._wait: WebDriverWait = None
+        self._wait: WebDriverWait | None = None
         self.logger = Logger.get_logger(__name__)
 
     def create_mobile_driver(self, desired_capabilities: DesiredCapabilitiesDto):
@@ -43,20 +43,25 @@ class AndroidMobileDriver(MobileDriver):
                     "appium:autoGrantPermissions": desired_capabilities.autoGrantPermissions,
                 }
             )
-            self._mobile_driver = webdriver.Remote(
-                command_executor=self._appium_server_url, options=options
-            )
-            self._wait = WebDriverWait(
-                self._mobile_driver, self._timeout, poll_frequency=self._poll_frequency
-            )
-            self.logger.info("Android mobile driver created")
-
+            self.start_session(options)
         except Exception as e:
             self.logger.error(f"Failed to create Android driver: {e}", exc_info=True)
             raise RuntimeError(f"Failed to create Android driver: {str(e)}")
 
+    def start_session(self, options: UiAutomator2Options) -> None:
+        """Open an Appium session on the server URL with ready-made options."""
+        self._mobile_driver = webdriver.Remote(
+            command_executor=self._appium_server_url, options=options
+        )
+        self._wait = WebDriverWait(
+            self._mobile_driver, self._timeout, poll_frequency=self._poll_frequency
+        )
+        self.logger.info("Android mobile driver created")
+
     @property
     def driver(self) -> WebDriver:
+        if self._mobile_driver is None:
+            raise RuntimeError("Driver not created, call create_mobile_driver() first")
         return self._mobile_driver
 
     def quit(self):
@@ -149,8 +154,8 @@ class AndroidMobileDriver(MobileDriver):
 
     def swipe(self, locator, direction: Direction):
         try:
-            element = self._wait.until(EC.visibility_of_element_located(locator))
-            self._mobile_driver.execute_script(
+            element = self.find_element(locator)
+            self.driver.execute_script(
                 "mobile: swipeGesture",
                 {
                     "elementId": element.id,

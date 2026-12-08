@@ -18,7 +18,7 @@
 
 ## Prerequisites
 
-- **Python** 3.10+
+- **Python** 3.13+
 - **Nox** (Task automation)
 - **Node.js & npm** 18+
 - **Appium Server** 3+
@@ -44,11 +44,11 @@ choco --version
 **Precondition:** Install git
 
 ```bash
-git clone https://github.com/AlejandroAreiza/alejandro-areiza_betsson.git
-cd alejandro-areiza_betsson
+git clone https://github.com/AlejandroAreiza/mobile-taf-bdd-appium.git
+cd mobile-taf-bdd-appium
 ```
 
-### 2. Install Python 3.10+
+### 2. Install Python 3.13+
 
 **macOS (using Homebrew):**
 ```bash
@@ -62,7 +62,7 @@ choco install python
 
 **Verify installation:**
 ```bash
-python --version  # 3.10+ required
+python --version  # 3.13+ required
 ```
 
 ### 3. Install Nox
@@ -248,12 +248,16 @@ nox -s stop_appium
 
 The Android APK is already included in the repository:
 ```
-business/app/Android.SauceLabs.Mobile.Sample.app.2.7.1.apk
+business/app/SauceLabs.apk
 ```
+
+The `app` capability points to the **folder** (`business/app`); the framework picks the
+single `.apk` file inside it automatically, so the file name does not matter. Keep only one
+`.apk` in that folder.
 
 ### Desired Capabilities
 
-Edit `config/config_files/desired_capabilities.json` to configure your app settings.
+Edit `config/launch_files/local_desired_capabilities.json` to configure your app settings.
 
 **⚠️ Important:** You have two options for creating an emulator:
 
@@ -268,16 +272,17 @@ Edit `config/config_files/desired_capabilities.json` to configure your app setti
   "platformName": "Android",
   "automationName": "UiAutomator2",
   "deviceName": "<deviceName>",
-  "app": "Android.SauceLabs.Mobile.Sample.app.2.7.1.apk",
+  "app": "business/app",
   "appPackage": "com.swaglabsmobileapp",
   "appActivity": "com.swaglabsmobileapp.MainActivity",
   "noReset": false,
   "fullReset": false,
   "newCommandTimeout": 300,
-  "autoGrantPermissions": true,
-  "headless": true
+  "autoGrantPermissions": true
 }
 ```
+
+Headless mode is not a capability: choose it per run with `nox -s run_test -- --headless`.
 
 **Configuration Parameters:**
 
@@ -286,14 +291,74 @@ Edit `config/config_files/desired_capabilities.json` to configure your app setti
 | `platformName` | Target platform | `"Android"` or `"iOS"` |
 | `automationName` | Automation engine | `"UiAutomator2"` (Android), `"XCUITest"` (iOS) |
 | `deviceName` | Emulator/device name (must match your emulator name) | `"test_pixel_35"`|
-| `app` | place your APK/IPA in app folder| `"app.apk"` |
+| `app` | Folder (relative to project root) that holds the APK | `"business/app"` |
 | `appPackage` | Android app package ID | `"com.swaglabsmobileapp"` |
 | `appActivity` | Main activity to launch | `"com.swaglabsmobileapp.MainActivity"` |
 | `noReset` | Keep app data between sessions | `false` or `true` |
 | `fullReset` | Uninstall app after session | `false` or `true` |
 | `newCommandTimeout` | Session timeout (seconds) | `300` |
 | `autoGrantPermissions` | Auto-grant app permissions | `true` |
-| `headless` | Run emulator without GUI (headless mode) | `false` or `true` |
+
+---
+
+## BrowserStack Configuration
+
+Tests can run on BrowserStack real devices instead of the local emulator.
+
+### 1. Credentials
+
+Copy the template and fill in your values (from BrowserStack → Account → Access Key):
+```bash
+cp .env.example .env
+```
+
+| Variable | Description |
+|----------|-------------|
+| `BROWSERSTACK_USERNAME` | BrowserStack username |
+| `BROWSERSTACK_ACCESS_KEY` | BrowserStack access key |
+| `BROWSERSTACK_APP` | `bs://...` id of the uploaded APK |
+
+`.env` is gitignored, never commit it. In CI, set these as secret environment variables instead.
+
+### 2. Upload the APK
+
+```bash
+curl -u "$BROWSERSTACK_USERNAME:$BROWSERSTACK_ACCESS_KEY" \
+  -X POST "https://api-cloud.browserstack.com/app-automate/upload" \
+  -F "file=@business/app/SauceLabs.apk"
+```
+Copy the returned `app_url` (`bs://...`) into `BROWSERSTACK_APP`.
+
+### 3. Device and Appium version
+
+Edit `config/launch_files/browserstack_desired_capabilities.json`:
+
+```json
+{
+  "userName": "${BROWSERSTACK_USERNAME}",
+  "accessKey": "${BROWSERSTACK_ACCESS_KEY}",
+  "app": "${BROWSERSTACK_APP}",
+  "appiumVersion": "2.6.0",
+  "platforms": [
+    {
+      "platformName": "android",
+      "deviceName": "Samsung Galaxy S22 Ultra",
+      "platformVersion": "12.0"
+    }
+  ]
+}
+```
+
+The `${...}` values are filled from `.env`. Only the first platform is used.
+
+### 4. Run
+
+```bash
+nox -s run_test -- --browserstack
+```
+
+Each run creates a build named `Swag Labs Run <date time>`; each scenario runs in its own
+session, named after the scenario and marked passed/failed on the dashboard.
 
 ---
 
@@ -302,12 +367,12 @@ Edit `config/config_files/desired_capabilities.json` to configure your app setti
 ### Common Issues
 
 **1. Emulator not starting:**
-- Verify Android emulator is started: `nox -s start-emulator`
+- Verify Android emulator is started: `nox -s start_emulator`
 - Verify Android SDK is installed: `adb --version`
 - Check available emulators: `emulator -list-avds`
 
 **2. Appium connection errors:**
-- Verify appium server is started: `nox -s start-appium`
+- Verify appium server is started: `nox -s start_appium`
 - Verify Appium is running: Check `http://127.0.0.1:4723/status`
 - Ensure UIAutomator2 driver is installed: `appium driver list`
 - Check device is connected: `adb devices`

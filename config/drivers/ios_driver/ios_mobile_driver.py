@@ -2,7 +2,6 @@ from config.drivers.ios_driver import MobileDriver
 
 
 class IosMobileDriver(MobileDriver):
-    
     def create_mobile_driver(self, config):
         raise NotImplementedError
 
@@ -36,4 +35,3 @@ class IosMobileDriver(MobileDriver):
 
     def swipe(self, locator, direction):
         raise NotImplementedError
-

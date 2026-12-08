@@ -2,12 +2,11 @@
   "platformName": "Android",
   "automationName": "UiAutomator2",
   "deviceName": "test_pixel_35",
-  "app": "Android.SauceLabs.Mobile.Sample.app.2.7.1.apk",
+  "app": "business/app",
   "appPackage": "com.swaglabsmobileapp",
   "appActivity": "com.swaglabsmobileapp.MainActivity",
   "noReset": false,
   "fullReset": false,
   "newCommandTimeout": 300,
-  "autoGrantPermissions": true,
-  "headless": true
+  "autoGrantPermissions": true
 }

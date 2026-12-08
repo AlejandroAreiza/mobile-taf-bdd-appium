@@ -1,5 +1,5 @@
 from business.screens.swap_labs import SwapLabs
-from tests.features.steps import assert_that, given, then, when, allure
+from tests.steps import allure, assert_that, given, then, when
 
 
 def _swap_labs(context) -> SwapLabs:

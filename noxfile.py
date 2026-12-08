@@ -24,10 +24,11 @@ def wait_for_appium(max_retries=10, delay=1):
 def install(session):
     """Install project dependencies."""
     is_windows = platform.system() == "Windows"
-    venv_python = ".venv\\Scripts\\python.exe" if is_windows else ".venv/bin/python"
     venv_pip = ".venv\\Scripts\\pip.exe" if is_windows else ".venv/bin/pip"
 
-    session.run(sys.executable, "-m", "venv", ".venv", silent=True)
+    python_exec = "python3.13" if os.system("which python3.13 > /dev/null 2>&1") == 0 else sys.executable
+
+    session.run(python_exec, "-m", "venv", ".venv", silent=True)
     session.run(venv_pip, "install", "--upgrade", "pip", silent=True)
     session.run(venv_pip, "install", "-e", ".[dev]")
 
@@ -60,7 +61,6 @@ def verify_requirements(session):
             session.error(f"{name} is required")
         print()
 
-    # Check UIAutomator2 driver
     print("Checking Appium UIAutomator2 driver...")
     try:
         result = session.run(
@@ -78,7 +78,6 @@ def verify_requirements(session):
         session.error("Appium driver check failed")
     print()
 
-    # Check ANDROID_HOME
     print("Checking Android SDK (ANDROID_HOME)...")
     android_home = os.environ.get("ANDROID_HOME")
     if not android_home:
@@ -93,6 +92,7 @@ def verify_requirements(session):
     print("=" * 40)
     print("✅ All requirements verified!")
     print("=" * 40)
+
 
 @nox.session(python=False)
 def create_emulator(session):
@@ -158,6 +158,7 @@ def create_emulator(session):
         print()
         print("To start the emulator, run:")
         print("  nox -s start_emulator")
+
 
 @nox.session(python=False)
 def start_emulator(session):
@@ -236,6 +237,7 @@ def start_emulator(session):
     print()
     print("To stop emulator: nox -s stop_emulator")
 
+
 @nox.session(python=False)
 def stop_emulator(session):
     """Stop running Android emulator."""
@@ -276,6 +278,7 @@ def stop_emulator(session):
     print()
     print("✅ Emulator(s) stopped!")
 
+
 @nox.session(python=False)
 def start_appium(session):
     """Start Appium server."""
@@ -286,7 +289,6 @@ def start_appium(session):
 
     is_windows = platform.system() == "Windows"
 
-    # Check if Appium is already running by checking status endpoint
     print("Checking if Appium is already running...")
     if wait_for_appium(max_retries=1, delay=0):
         print("✅ Appium server already running!")
@@ -298,7 +300,6 @@ def start_appium(session):
     Path("reports/logs").mkdir(parents=True, exist_ok=True)
 
     if is_windows:
-        # Create a batch file to run Appium with proper output redirection
         batch_content = '@echo off\nappium > reports\\logs\\appium.log 2>&1'
         batch_file = Path("reports/logs/start_appium.bat")
         batch_file.write_text(batch_content)
@@ -315,7 +316,6 @@ def start_appium(session):
             external=True, silent=True
         )
 
-    # Verify Appium started by checking status endpoint
     print("Waiting for Appium server to be ready...")
     if wait_for_appium():
         print()
@@ -328,6 +328,7 @@ def start_appium(session):
         print("❌ Failed to start Appium server")
         print("Check logs: reports/logs/appium.log")
         session.error("Appium server failed to start")
+
 
 @nox.session(python=False)
 def stop_appium(session):
@@ -375,6 +376,7 @@ def stop_appium(session):
     print()
     print("✅ Appium server stopped!")
 
+
 @nox.session(python=False)
 def lint(session):
     """Run flake8 linter."""
@@ -384,8 +386,9 @@ def lint(session):
     print("=" * 40)
     print("Running Flake8 Linter...")
     print("=" * 40)
-    session.run(flake8_cmd, "config/")
+    session.run(flake8_cmd, "config/", "business/", "tests/", "noxfile.py")
     print("✅ Linting passed!")
+
 
 @nox.session(python=False)
 def format(session):
@@ -403,6 +406,7 @@ def format(session):
     session.run(black_cmd, "config/", "business/", "tests/")
     print("✅ Formatting complete!")
 
+
 @nox.session(python=False)
 def type_check(session):
     """Run mypy type checking."""
@@ -415,47 +419,54 @@ def type_check(session):
     session.run(mypy_cmd, "--explicit-package-bases", "config/")
     print("✅ Type checking passed!")
 
+
 @nox.session(python=False)
 def quality_check(session):
     """Run all quality checks (lint + type-check)."""
     session.notify("lint")
     session.notify("type_check")
-    print()
-    print("=" * 40)
-    print("✅ All quality checks passed!")
-    print("=" * 40)
+
 
 @nox.session(python=False)
 def run_test(session):
     """
     Run tests.
 
+    Target (optional, default --local):
+        --local          Run on the local emulator with a local Appium server
+        --browserstack   Run on BrowserStack (credentials from .env)
+
+    Emulator (optional, local only):
+        --headless       Run the emulator without a window (e.g. in CI)
+
     Usage:
-        nox -s run_test                                    # Run all tests
-        nox -s run_test -- user_authentication.feature     # Run specific feature file
-        nox -s run_test -- -n "Login attempt"              # Run specific scenario by name
-        nox -s run_test -- --tags=@smoke                   # Run tests with specific tags
+        nox -s run_test                                         # All tests, local
+        nox -s run_test -- --browserstack                       # All tests, BrowserStack
+        nox -s run_test -- --browserstack --tags=@regression    # Regression on BrowserStack
+        nox -s run_test -- --headless --tags=@regression        # Regression, headless emulator
+        nox -s run_test -- user_authentication.feature          # Specific feature file
+        nox -s run_test -- -n "Login attempt"                   # Specific scenario by name
     """
     is_windows = platform.system() == "Windows"
     behave_cmd = ".venv\\Scripts\\behave.exe" if is_windows else ".venv/bin/behave"
 
-    if session.posargs:
-        if session.posargs[0].startswith('-'):
-            print(f"Running tests with parameters: {' '.join(session.posargs)}")
-            session.run(behave_cmd, "tests/features/", *session.posargs, "-v", "--no-capture")
-        else:
-            # Assume it's a feature file name
-            test_name = session.posargs[0]
+    args = list(session.posargs)
+    target = "browserstack" if "--browserstack" in args else "local"
+    headless = "--headless" in args
+    args = [a for a in args if a not in ("--local", "--browserstack", "--headless")]
+    target_args = ["-D", f"target={target}", "-D", f"headless={str(headless).lower()}"]
+    print(f"Target: {target} | Headless: {headless}")
 
-            if not test_name.endswith('.feature'):
-                test_name = f"{test_name}.feature"
-
-            test_path = f"tests/features/{test_name}"
-            print(f"Running test: {test_path}")
-            session.run(behave_cmd, test_path, "-v", "--no-capture")
+    if args and not args[0].startswith('-'):
+        test_name = args[0]
+        if '.feature' not in test_name:
+            test_name = f"{test_name}.feature"
+        test_path = f"tests/features/{test_name}"
+        print(f"Running test: {test_path}")
+        session.run(behave_cmd, test_path, *target_args, *args[1:], "-v", "--no-capture")
     else:
-        print("Running all tests...")
-        session.run(behave_cmd, "tests/features/", "-v", "--no-capture")
+        print(f"Running tests with parameters: {' '.join(args) or '(all)'}")
+        session.run(behave_cmd, "tests/features/", *target_args, *args, "-v", "--no-capture")
 
 
 @nox.session(python=False)
@@ -481,6 +492,7 @@ def allure_serve(session):
     print()
 
     session.run("allure", "serve", allure_results, external=True)
+
 
 @nox.session(python=False)
 def allure_generate(session):
@@ -508,6 +520,7 @@ def allure_generate(session):
     print("Or open:")
     print(f"  {Path(allure_report).absolute()}/index.html")
 
+
 @nox.session(python=False)
 def clean(session):
     """Clean the environment, removes reports and logs."""
@@ -515,11 +528,8 @@ def clean(session):
 
     print("Cleaning environment...")
 
-    is_windows = platform.system() == "Windows"
-
-    # Clean __pycache__, .mypy_cache, .pytest_cache directories
     cache_dirs = ["__pycache__", ".mypy_cache", ".pytest_cache"]
-    for root, dirs, files in os.walk("."):
+    for root, dirs, _files in os.walk("."):
         for dir_name in dirs:
             if dir_name in cache_dirs:
                 dir_path = os.path.join(root, dir_name)
@@ -528,7 +538,6 @@ def clean(session):
                 except Exception:
                     pass
 
-    # Clean reports and allure directories
     for dir_path in ["reports", "allure-results", "allure-report"]:
         if os.path.exists(dir_path):
             try:
@@ -536,8 +545,7 @@ def clean(session):
             except Exception:
                 pass
 
-    # Clean .pyc and .log files
-    for root, dirs, files in os.walk("."):
+    for root, _dirs, files in os.walk("."):
         for file in files:
             if file.endswith((".pyc", ".log")):
                 file_path = os.path.join(root, file)
@@ -546,7 +554,6 @@ def clean(session):
                 except Exception:
                     pass
 
-    # Clean .venv
     if os.path.exists(".venv"):
         try:
             shutil.rmtree(".venv")

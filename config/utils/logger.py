@@ -4,12 +4,12 @@ from config.utils import Path, datetime, logging, sys
 class ColoredFormatter(logging.Formatter):
 
     COLORS = {
-        "DEBUG": "\033[36m",  # Cyan
-        "INFO": "\033[32m",  # Green
-        "WARNING": "\033[33m",  # Yellow
-        "ERROR": "\033[31m",  # Red
-        "CRITICAL": "\033[35m",  # Magenta
-        "RESET": "\033[0m",  # Reset
+        "DEBUG": "\033[36m",
+        "INFO": "\033[32m",
+        "WARNING": "\033[33m",
+        "ERROR": "\033[31m",
+        "CRITICAL": "\033[35m",
+        "RESET": "\033[0m",
     }
 
     def format(self, record):
@@ -26,8 +26,8 @@ class ColoredFormatter(logging.Formatter):
 
 
 class Logger:
-    _loggers = {}
-    _log_file_path = None
+    _loggers: dict[str, logging.Logger] = {}
+    _log_file_path: Path | None = None
     _initialized = False
 
     @classmethod
@@ -48,7 +48,6 @@ class Logger:
         console_handler.setFormatter(console_formatter)
         logger.addHandler(console_handler)
 
-        # File handler - all messages with simple format
         if log_file:
             if cls._log_file_path is None:
                 log_dir = Path("reports/logs")

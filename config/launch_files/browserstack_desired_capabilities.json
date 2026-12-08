@@ -1,0 +1,14 @@
+{
+  "userName": "${BROWSERSTACK_USERNAME}",
+  "accessKey": "${BROWSERSTACK_ACCESS_KEY}",
+  "app": "${BROWSERSTACK_APP}",
+  "appiumVersion": "2.6.0",
+  "platforms": [
+    {
+      "platformName": "android",
+      "deviceName": "Samsung Galaxy S22 Ultra",
+      "platformVersion": "12.0"
+    }
+  ],
+  "interactiveDebugging": true
+}
